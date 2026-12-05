@@ -1,0 +1,18 @@
+# Dependencies & Build Artifacts
+node_modules/
+.next/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.tsbuildinfo
+
+# Environment & Local Storage
+.env
+backend/.env
+frontend/.env.local
+frontend/.env*.local
+backend/storage/
+*.db
+*.db-*
+*.sqlite*
