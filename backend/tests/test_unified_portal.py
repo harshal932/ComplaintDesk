@@ -443,6 +443,17 @@ def test_cors_allows_deployed_vercel_and_localhost_only(client: TestClient):
     assert local_res.headers.get("access-control-allow-origin") == "http://localhost:3000"
     assert local_res.headers.get("access-control-allow-credentials") == "true"
 
+    git_main_res = client.get(
+        "/api/v1/health",
+        headers={"Origin": "https://app-git-main-complaint-desk.vercel.app"},
+    )
+    assert git_main_res.status_code == 200
+    assert (
+        git_main_res.headers.get("access-control-allow-origin")
+        == "https://app-git-main-complaint-desk.vercel.app"
+    )
+    assert git_main_res.headers.get("access-control-allow-credentials") == "true"
+
     blocked_res = client.get(
         "/api/v1/health",
         headers={"Origin": "https://untrusted.example.com"},

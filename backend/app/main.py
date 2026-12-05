@@ -22,9 +22,19 @@ def create_app() -> FastAPI:
     )
 
     active_settings = get_settings()
+    allowed_origins = list(
+        dict.fromkeys(
+            origin
+            for origin in (
+                *active_settings.cors_origins_list,
+                "https://app-git-main-complaint-desk.vercel.app",
+            )
+            if origin != "*"
+        )
+    )
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=active_settings.cors_origins_list,
+        allow_origins=allowed_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "Accept"],
