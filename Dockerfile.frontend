@@ -4,7 +4,8 @@ WORKDIR /app
 COPY package.json package-lock.json* ./
 RUN npm ci || npm install
 
-COPY . .
+COPY src ./src
+COPY next.config.ts tsconfig.json postcss.config.mjs components.json next-env.d.ts ./
 ARG INTERNAL_API_ORIGIN=http://backend:8000
 ENV INTERNAL_API_ORIGIN=${INTERNAL_API_ORIGIN}
 ENV NEXT_OUTPUT_STANDALONE=true

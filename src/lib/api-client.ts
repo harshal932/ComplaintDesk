@@ -35,10 +35,12 @@ function getApiPrefix(): string {
   if (typeof window !== "undefined") {
     return API_PREFIX;
   }
+  const vercelUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "";
   const serverOrigin = (
     process.env.BACKEND_URL ||
     process.env.INTERNAL_API_ORIGIN ||
     API_BASE ||
+    vercelUrl ||
     "http://localhost:8000"
   ).replace(/\/$/, "");
   return `${serverOrigin}/api/v1`;

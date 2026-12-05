@@ -55,8 +55,8 @@ services:
 
   frontend:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: Dockerfile.frontend
       args:
         INTERNAL_API_ORIGIN: http://backend:8000
     restart: unless-stopped
