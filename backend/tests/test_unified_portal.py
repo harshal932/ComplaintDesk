@@ -416,9 +416,18 @@ def test_smtp_protocols_and_vercel_origin_resolution(monkeypatch):
 
 def test_cors_allows_deployed_vercel_and_localhost_only(client: TestClient):
     s = get_settings()
+    assert "https://app-zeta-two-72.vercel.app" in s.cors_origins_list
     assert "https://complaint-desk-ata.vercel.app" in s.cors_origins_list
     assert "http://localhost:3000" in s.cors_origins_list
     assert "*" not in s.cors_origins_list
+
+    zeta_res = client.get(
+        "/api/v1/health",
+        headers={"Origin": "https://app-zeta-two-72.vercel.app"},
+    )
+    assert zeta_res.status_code == 200
+    assert zeta_res.headers.get("access-control-allow-origin") == "https://app-zeta-two-72.vercel.app"
+    assert zeta_res.headers.get("access-control-allow-credentials") == "true"
 
     preflight = client.options(
         "/api/v1/auth/login",

@@ -153,6 +153,7 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         combined = [
+            "https://app-zeta-two-72.vercel.app",
             "https://complaint-desk-ata.vercel.app",
             "http://localhost:3000",
         ]
