@@ -735,7 +735,15 @@ describe("End-to-end frontend page workflows", () => {
       within(screen.getByRole("banner")).queryByLabelText(/Filter from date/i),
     ).not.toBeInTheDocument();
     expect(within(screen.getByRole("main")).getByLabelText(/Filter from date/i)).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).getByLabelText(/Filter to date/i)).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).getByLabelText(/Filter dashboard status/i)).toBeInTheDocument();
     expect(within(screen.getByRole("main")).getByLabelText(/Window:/i)).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).queryByLabelText(/Filter dashboard category/i)).not.toBeInTheDocument();
+    expect(within(screen.getByRole("main")).queryByLabelText(/Filter dashboard priority/i)).not.toBeInTheDocument();
+    expect(within(screen.getByRole("main")).queryByLabelText(/Filter dashboard sentiment/i)).not.toBeInTheDocument();
+    expect(within(screen.getByRole("main")).queryByLabelText(/Filter dashboard language/i)).not.toBeInTheDocument();
+    expect(within(screen.getByRole("main")).queryByLabelText(/Filter dashboard product/i)).not.toBeInTheDocument();
+    expect(within(screen.getByRole("main")).queryByLabelText(/Trend granularity/i)).not.toBeInTheDocument();
   });
 
   it("AdminUsersPage lists users, shows agent workload, creates support agents, and updates roles", async () => {

@@ -406,6 +406,7 @@ class AdminSettingsOut(BaseModel):
     llm_provider: str
     ai_credentials_configured: bool
     smtp_configured: bool
+    smtp_protocol: str = "starttls"
     google_oauth_configured: bool
     updated_at: datetime | None = None
 

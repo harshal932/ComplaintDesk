@@ -151,4 +151,4 @@ def get_audio_storage() -> AudioStorageBackend:
             access_key_id=settings.S3_ACCESS_KEY_ID,
             secret_access_key=settings.S3_SECRET_ACCESS_KEY,
         )
-    return LocalAudioStorage(settings.LOCAL_AUDIO_STORAGE_DIR)
+    return LocalAudioStorage(settings.effective_local_audio_dir)

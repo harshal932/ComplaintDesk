@@ -43,7 +43,7 @@ def build_google_authorize_url(state_token: str, nonce: str) -> str:
 
     params = {
         "client_id": settings.GOOGLE_OAUTH_CLIENT_ID.strip(),
-        "redirect_uri": settings.GOOGLE_OAUTH_REDIRECT_URI.strip(),
+        "redirect_uri": settings.effective_google_oauth_redirect_uri,
         "response_type": "code",
         "scope": "openid email profile",
         "state": state_token,
@@ -70,7 +70,7 @@ def exchange_google_code(code: str, expected_nonce: str) -> GoogleIdentity:
                 "code": code,
                 "client_id": settings.GOOGLE_OAUTH_CLIENT_ID.strip(),
                 "client_secret": settings.GOOGLE_OAUTH_CLIENT_SECRET.strip(),
-                "redirect_uri": settings.GOOGLE_OAUTH_REDIRECT_URI.strip(),
+                "redirect_uri": settings.effective_google_oauth_redirect_uri,
                 "grant_type": "authorization_code",
             },
             timeout=15,

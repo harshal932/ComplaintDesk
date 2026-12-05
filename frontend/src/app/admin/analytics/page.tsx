@@ -59,15 +59,9 @@ export default function AdminAnalyticsPage() {
   const { t } = useLanguage();
   const router = useRouter();
   const [days, setDays] = useState(30);
-  const [granularity, setGranularity] = useState<"daily" | "weekly" | "monthly">("daily");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState("");
-  const [sentimentFilter, setSentimentFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-  const [languageFilter, setLanguageFilter] = useState("");
-  const [productFilter, setProductFilter] = useState("");
   const [actionFilter, setActionFilter] = useState("");
 
   const [stats, setStats] = useState<DashboardStats | null>(null);
@@ -80,12 +74,7 @@ export default function AdminAnalyticsPage() {
     const sp = new URLSearchParams();
     if (dateFrom) sp.set("date_from", dateFrom);
     if (dateTo) sp.set("date_to", dateTo);
-    if (categoryFilter) sp.set("category", categoryFilter);
-    if (priorityFilter) sp.set("priority", priorityFilter);
-    if (sentimentFilter) sp.set("sentiment", sentimentFilter);
     if (statusFilter) sp.set("status", statusFilter);
-    if (languageFilter) sp.set("language", languageFilter);
-    if (productFilter.trim()) sp.set("product", productFilter.trim());
     Object.entries(extra).forEach(([k, v]) => {
       if (v) sp.set(k, v);
     });
@@ -103,15 +92,9 @@ export default function AdminAnalyticsPage() {
         const [statsRes, workloadRes, logsRes] = await Promise.all([
           dashboardApi.getStats({
             days,
-            granularity,
             date_from: dateFrom || undefined,
             date_to: dateTo || undefined,
-            category: categoryFilter || undefined,
-            priority: priorityFilter || undefined,
-            sentiment: sentimentFilter || undefined,
             status: statusFilter || undefined,
-            language: languageFilter || undefined,
-            product: productFilter.trim() || undefined,
           }),
           usersApi.getAgentsWorkload(),
           dashboardApi.getAuditLogs({
@@ -136,20 +119,7 @@ export default function AdminAnalyticsPage() {
     return () => {
       active = false;
     };
-  }, [
-    user,
-    days,
-    granularity,
-    dateFrom,
-    dateTo,
-    categoryFilter,
-    priorityFilter,
-    sentimentFilter,
-    statusFilter,
-    languageFilter,
-    productFilter,
-    actionFilter,
-  ]);
+  }, [user, days, dateFrom, dateTo, statusFilter, actionFilter]);
 
   return (
     <ProtectedRoute allowedRoles={["admin"]}>
@@ -169,16 +139,6 @@ export default function AdminAnalyticsPage() {
             <option value={30}>{t("admin.lastDays", { days: 30 })}</option>
             <option value={90}>{t("admin.lastDays", { days: 90 })}</option>
           </NativeSelect>
-          <NativeSelect
-            aria-label="Analytics granularity"
-            value={granularity}
-            onChange={(e) => setGranularity(e.target.value as "daily" | "weekly" | "monthly")}
-            className="h-8 w-auto text-xs"
-          >
-            <option value="daily">Daily</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly</option>
-          </NativeSelect>
           <Input
             type="date"
             aria-label="Analytics from date"
@@ -194,44 +154,6 @@ export default function AdminAnalyticsPage() {
             className="h-8 w-auto text-xs"
           />
           <NativeSelect
-            aria-label="Analytics category"
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="h-8 w-auto text-xs"
-          >
-            <option value="">All categories</option>
-            <option value="Delivery">Delivery</option>
-            <option value="Payment">Payment</option>
-            <option value="Product Quality">Product Quality</option>
-            <option value="Technical Issue">Technical Issue</option>
-            <option value="Refund">Refund</option>
-            <option value="Account">Account</option>
-            <option value="Other">Other</option>
-          </NativeSelect>
-          <NativeSelect
-            aria-label="Analytics priority"
-            value={priorityFilter}
-            onChange={(e) => setPriorityFilter(e.target.value)}
-            className="h-8 w-auto text-xs"
-          >
-            <option value="">All priorities</option>
-            <option value="Urgent">Urgent</option>
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
-          </NativeSelect>
-          <NativeSelect
-            aria-label="Analytics sentiment"
-            value={sentimentFilter}
-            onChange={(e) => setSentimentFilter(e.target.value)}
-            className="h-8 w-auto text-xs"
-          >
-            <option value="">All sentiments</option>
-            <option value="Negative">Negative</option>
-            <option value="Neutral">Neutral</option>
-            <option value="Positive">Positive</option>
-          </NativeSelect>
-          <NativeSelect
             aria-label="Analytics status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -245,50 +167,14 @@ export default function AdminAnalyticsPage() {
             <option value="Resolved">Resolved</option>
             <option value="Closed">Closed</option>
           </NativeSelect>
-          <NativeSelect
-            aria-label="Analytics language"
-            value={languageFilter}
-            onChange={(e) => setLanguageFilter(e.target.value)}
-            className="h-8 w-auto text-xs"
-          >
-            <option value="">All languages</option>
-            <option value="English">English</option>
-            <option value="Hindi">Hindi</option>
-            <option value="Marathi">Marathi</option>
-            <option value="Hinglish">Hinglish</option>
-            <option value="Spanish">Spanish</option>
-            <option value="French">French</option>
-          </NativeSelect>
-          <Input
-            type="text"
-            aria-label="Analytics product"
-            value={productFilter}
-            onChange={(e) => setProductFilter(e.target.value)}
-            placeholder="Product..."
-            className="h-8 w-32 text-xs"
-          />
-          {(dateFrom ||
-            dateTo ||
-            categoryFilter ||
-            priorityFilter ||
-            sentimentFilter ||
-            statusFilter ||
-            languageFilter ||
-            productFilter ||
-            granularity !== "daily") && (
+          {(dateFrom || dateTo || statusFilter) && (
             <Button
               variant="ghost"
               size="sm"
               onClick={() => {
-                setGranularity("daily");
                 setDateFrom("");
                 setDateTo("");
-                setCategoryFilter("");
-                setPriorityFilter("");
-                setSentimentFilter("");
                 setStatusFilter("");
-                setLanguageFilter("");
-                setProductFilter("");
               }}
             >
               {t("admin.clearDates")}

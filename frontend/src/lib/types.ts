@@ -390,6 +390,7 @@ export interface AdminSettings {
   llm_provider: string;
   ai_credentials_configured: boolean;
   smtp_configured: boolean;
+  smtp_protocol?: string;
   google_oauth_configured: boolean;
   updated_at: string | null;
 }

@@ -45,12 +45,18 @@ class Settings(BaseSettings):
     # Password Reset & Optional Email Delivery (SMTP)
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30
     EMAIL_VERIFICATION_EXPIRE_HOURS: int = 24
+    SMTP_PROTOCOL: str = ""  # "", "starttls", "ssl" (or "smtps"), "plain" (or "smtp")
     SMTP_HOST: str = ""
     SMTP_PORT: int = 587
     SMTP_USERNAME: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_FROM_EMAIL: str = ""
     SMTP_USE_TLS: bool = True
+
+    # Vercel runtime environment (populated automatically by Vercel)
+    VERCEL: str = ""
+    VERCEL_URL: str = ""
+    VERCEL_PROJECT_PRODUCTION_URL: str = ""
 
     # SLA Thresholds (Hours from submission before an unresolved complaint is overdue)
     SLA_URGENT_HOURS: int = 4
@@ -105,13 +111,60 @@ class Settings(BaseSettings):
             return None
         return value
 
+    @field_validator("SMTP_PROTOCOL", mode="before")
+    @classmethod
+    def normalize_smtp_protocol(cls, value: str | None) -> str:
+        if value is None:
+            return ""
+        cleaned = str(value).strip().lower()
+        allowed = {"", "smtp", "smtps", "starttls", "tls", "ssl", "plain", "none"}
+        if cleaned not in allowed:
+            raise ValueError(
+                "SMTP_PROTOCOL must be one of: starttls, ssl, smtps, plain, smtp, or empty."
+            )
+        return cleaned
+
+    @property
+    def effective_frontend_origin(self) -> str:
+        configured = self.FRONTEND_ORIGIN.strip().rstrip("/")
+        if configured and configured != "http://localhost:3000":
+            return configured
+        if self.VERCEL_PROJECT_PRODUCTION_URL.strip():
+            return f"https://{self.VERCEL_PROJECT_PRODUCTION_URL.strip().rstrip('/')}"
+        if self.VERCEL_URL.strip():
+            return f"https://{self.VERCEL_URL.strip().rstrip('/')}"
+        return configured or "http://localhost:3000"
+
+    @property
+    def effective_google_oauth_redirect_uri(self) -> str:
+        configured = self.GOOGLE_OAUTH_REDIRECT_URI.strip()
+        default_local = "http://localhost:3000/api/v1/auth/oauth/google/callback"
+        if self.VERCEL.strip() and (not configured or configured == default_local):
+            return f"{self.effective_frontend_origin}{self.API_V1_PREFIX}/auth/oauth/google/callback"
+        return configured or f"{self.effective_frontend_origin}{self.API_V1_PREFIX}/auth/oauth/google/callback"
+
+    @property
+    def effective_local_audio_dir(self) -> str:
+        configured = self.LOCAL_AUDIO_STORAGE_DIR.strip()
+        if self.VERCEL.strip() and configured in {"", "./storage/audio"}:
+            return "/tmp/storage/audio"
+        return configured or "./storage/audio"
+
     @property
     def cors_origins_list(self) -> list[str]:
         combined = []
+        if self.effective_frontend_origin:
+            combined.append(self.effective_frontend_origin)
         if self.FRONTEND_ORIGIN.strip():
-            combined.append(self.FRONTEND_ORIGIN.strip())
+            combined.append(self.FRONTEND_ORIGIN.strip().rstrip("/"))
+        if self.VERCEL_PROJECT_PRODUCTION_URL.strip():
+            combined.append(f"https://{self.VERCEL_PROJECT_PRODUCTION_URL.strip().rstrip('/')}")
+        if self.VERCEL_URL.strip():
+            combined.append(f"https://{self.VERCEL_URL.strip().rstrip('/')}")
         if self.CORS_ORIGINS.strip():
-            combined.extend(item.strip() for item in self.CORS_ORIGINS.split(",") if item.strip())
+            combined.extend(
+                item.strip().rstrip("/") for item in self.CORS_ORIGINS.split(",") if item.strip()
+            )
         # Deduplicate while preserving order and blocking wildcard origins
         seen: set[str] = set()
         result: list[str] = []
@@ -159,6 +212,19 @@ class Settings(BaseSettings):
     @property
     def is_smtp_configured(self) -> bool:
         return bool(self.SMTP_HOST.strip() and self.SMTP_FROM_EMAIL.strip())
+
+    @property
+    def effective_smtp_protocol(self) -> Literal["starttls", "ssl", "plain"]:
+        proto = self.SMTP_PROTOCOL.strip().lower()
+        if proto in {"ssl", "smtps"}:
+            return "ssl"
+        if proto in {"starttls", "tls"}:
+            return "starttls"
+        if proto in {"plain", "smtp", "none"}:
+            return "plain"
+        if self.SMTP_PORT == 465:
+            return "ssl"
+        return "starttls" if self.SMTP_USE_TLS else "plain"
 
 
 @lru_cache

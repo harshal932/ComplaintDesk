@@ -465,6 +465,7 @@ def get_admin_settings(
         llm_provider=env.effective_llm_provider,
         ai_credentials_configured=ai_configured,
         smtp_configured=env.is_smtp_configured,
+        smtp_protocol=env.effective_smtp_protocol,
         google_oauth_configured=env.is_google_oauth_configured,
         updated_at=effective.updated_at,
     )
@@ -516,6 +517,7 @@ def update_admin_settings(
         llm_provider=env.effective_llm_provider,
         ai_credentials_configured=ai_configured,
         smtp_configured=env.is_smtp_configured,
+        smtp_protocol=env.effective_smtp_protocol,
         google_oauth_configured=env.is_google_oauth_configured,
         updated_at=updated.updated_at,
     )

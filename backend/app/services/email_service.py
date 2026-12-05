@@ -1,4 +1,5 @@
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from app.core.config import get_settings
@@ -18,21 +19,40 @@ def send_custom_email(to_email: str, subject: str, body: str) -> tuple[bool, str
 
     msg = EmailMessage()
     msg["Subject"] = subject
-    msg["From"] = settings.SMTP_FROM_EMAIL
-    msg["To"] = to_email
+    msg["From"] = settings.SMTP_FROM_EMAIL.strip()
+    msg["To"] = to_email.strip()
     msg.set_content(body)
 
+    protocol = settings.effective_smtp_protocol
+    ssl_context = ssl.create_default_context()
+
     try:
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as client:
-            if settings.SMTP_USE_TLS:
-                client.starttls()
-            if settings.SMTP_USERNAME and settings.SMTP_PASSWORD:
-                client.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-            client.send_message(msg)
+        if protocol == "ssl":
+            with smtplib.SMTP_SSL(
+                settings.SMTP_HOST.strip(),
+                settings.SMTP_PORT,
+                timeout=15,
+                context=ssl_context,
+            ) as client:
+                client.ehlo()
+                if settings.SMTP_USERNAME and settings.SMTP_PASSWORD:
+                    client.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+                client.send_message(msg)
+        else:
+            with smtplib.SMTP(settings.SMTP_HOST.strip(), settings.SMTP_PORT, timeout=15) as client:
+                client.ehlo()
+                if protocol == "starttls":
+                    client.starttls(context=ssl_context)
+                    client.ehlo()
+                if settings.SMTP_USERNAME and settings.SMTP_PASSWORD:
+                    client.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+                client.send_message(msg)
         return True, None
     except Exception as exc:
-        logger.warning("Failed to send custom email via SMTP: %s", type(exc).__name__)
-        return False, f"SMTP delivery failed ({type(exc).__name__})."
+        logger.warning(
+            "Failed to send custom email via SMTP (%s): %s", protocol, type(exc).__name__
+        )
+        return False, f"SMTP ({protocol.upper()}) delivery failed ({type(exc).__name__})."
 
 
 def _send_email(to_email: str, subject: str, body: str) -> bool:
@@ -43,7 +63,7 @@ def _send_email(to_email: str, subject: str, body: str) -> bool:
 
 def send_password_reset_email(to_email: str, reset_token: str) -> bool:
     settings = get_settings()
-    reset_url = f"{settings.FRONTEND_ORIGIN.rstrip('/')}/reset-password?token={reset_token}"
+    reset_url = f"{settings.effective_frontend_origin}/reset-password?token={reset_token}"
     body = (
         "You requested a password reset for your ComplaintDesk account.\n\n"
         f"Use this link within {settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES} minutes:\n"
@@ -55,7 +75,7 @@ def send_password_reset_email(to_email: str, reset_token: str) -> bool:
 
 def send_verification_email(to_email: str, verify_token: str) -> bool:
     settings = get_settings()
-    verify_url = f"{settings.FRONTEND_ORIGIN.rstrip('/')}/login?verify_token={verify_token}"
+    verify_url = f"{settings.effective_frontend_origin}/login?verify_token={verify_token}"
     body = (
         "Verify your ComplaintDesk email address.\n\n"
         f"Verification link (expires in {settings.EMAIL_VERIFICATION_EXPIRE_HOURS} hours):\n"

@@ -80,11 +80,12 @@ def _ensure_utc(dt: datetime) -> datetime:
 def _set_auth_cookies(response: Response, raw_refresh: str, csrf_token: str) -> None:
     settings = get_settings()
     max_age = settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400
+    is_secure = settings.COOKIE_SECURE or settings.effective_frontend_origin.startswith("https://")
     response.set_cookie(
         key=REFRESH_COOKIE_NAME,
         value=raw_refresh,
         httponly=True,
-        secure=settings.COOKIE_SECURE,
+        secure=is_secure,
         samesite=settings.COOKIE_SAMESITE,
         domain=settings.COOKIE_DOMAIN,
         path=f"{settings.API_V1_PREFIX}/auth",
@@ -94,7 +95,7 @@ def _set_auth_cookies(response: Response, raw_refresh: str, csrf_token: str) -> 
         key=CSRF_COOKIE_NAME,
         value=csrf_token,
         httponly=False,
-        secure=settings.COOKIE_SECURE,
+        secure=is_secure,
         samesite=settings.COOKIE_SAMESITE,
         domain=settings.COOKIE_DOMAIN,
         path="/",
@@ -602,7 +603,7 @@ def google_oauth_status() -> GoogleOAuthStatusOut:
 @router.get("/oauth/google/login")
 def google_oauth_login() -> RedirectResponse:
     settings = get_settings()
-    frontend_login = f"{settings.FRONTEND_ORIGIN.rstrip('/')}/login"
+    frontend_login = f"{settings.effective_frontend_origin}/login"
     if not settings.is_google_oauth_configured:
         qs = urlencode({"oauth_error": "oauth_not_configured"})
         return RedirectResponse(url=f"{frontend_login}?{qs}", status_code=status.HTTP_302_FOUND)
@@ -612,12 +613,13 @@ def google_oauth_login() -> RedirectResponse:
     state_token = create_oauth_state_token(nonce=nonce, state_id=state_id)
     auth_url = build_google_authorize_url(state_token=state_token, nonce=nonce)
 
+    is_secure = settings.COOKIE_SECURE or settings.effective_frontend_origin.startswith("https://")
     resp = RedirectResponse(url=auth_url, status_code=status.HTTP_302_FOUND)
     resp.set_cookie(
         key=OAUTH_STATE_COOKIE_NAME,
         value=state_id,
         httponly=True,
-        secure=settings.COOKIE_SECURE,
+        secure=is_secure,
         samesite="lax",
         domain=settings.COOKIE_DOMAIN,
         path=f"{settings.API_V1_PREFIX}/auth",
@@ -636,7 +638,7 @@ def google_oauth_callback(
     code_exchanger: Callable[[str, str], GoogleIdentity] = Depends(get_google_code_exchanger),
 ) -> RedirectResponse:
     settings = get_settings()
-    frontend_login = f"{settings.FRONTEND_ORIGIN.rstrip('/')}/login"
+    frontend_login = f"{settings.effective_frontend_origin}/login"
 
     def _error_redirect(err_code: str) -> RedirectResponse:
         qs = urlencode({"oauth_error": err_code})

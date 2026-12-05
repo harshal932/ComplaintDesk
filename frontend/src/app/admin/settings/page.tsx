@@ -192,11 +192,14 @@ export default function AdminSettingsPage() {
                   </div>
                   <div className="rounded-lg border border-border bg-muted/30 p-3">
                     <dt className="text-muted-foreground">{t("sysSettings.smtpEmail")}</dt>
-                    <dd className="mt-1.5">
+                    <dd className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       <Badge variant={settings.smtp_configured ? "success" : "secondary"}>
                         {settings.smtp_configured
                           ? t("sysSettings.configured")
                           : t("sysSettings.notConfigured")}
+                      </Badge>
+                      <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                        {settings.smtp_protocol || "starttls"}
                       </Badge>
                     </dd>
                   </div>

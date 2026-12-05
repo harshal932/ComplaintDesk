@@ -31,6 +31,19 @@ import type {
 const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/$/, "");
 const API_PREFIX = `${API_BASE}/api/v1`;
 
+function getApiPrefix(): string {
+  if (typeof window !== "undefined") {
+    return API_PREFIX;
+  }
+  const serverOrigin = (
+    process.env.BACKEND_URL ||
+    process.env.INTERNAL_API_ORIGIN ||
+    API_BASE ||
+    "http://localhost:8000"
+  ).replace(/\/$/, "");
+  return `${serverOrigin}/api/v1`;
+}
+
 // Authentication tokens kept strictly in memory (never localStorage)
 let inMemoryAccessToken: string | null = null;
 let inMemoryCsrfToken: string | null = null;
@@ -97,7 +110,7 @@ export async function refreshSessionTokens(): Promise<AuthTokenResponse | null> 
     }
 
     try {
-      const res = await fetch(`${API_PREFIX}/auth/refresh`, {
+      const res = await fetch(`${getApiPrefix()}/auth/refresh`, {
         method: "POST",
         credentials: "include",
         headers: {
@@ -135,7 +148,7 @@ async function apiFetch<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`${API_PREFIX}${path}`, {
+  const res = await fetch(`${getApiPrefix()}${path}`, {
     ...options,
     headers,
     credentials: "include",
@@ -220,7 +233,7 @@ export const authApi = {
   async logout(): Promise<void> {
     const csrf = getEffectiveCsrfToken();
     try {
-      await fetch(`${API_PREFIX}/auth/logout`, {
+      await fetch(`${getApiPrefix()}/auth/logout`, {
         method: "POST",
         credentials: "include",
         headers: csrf ? { "X-CSRF-Token": csrf } : {},
@@ -365,7 +378,7 @@ export const complaintsApi = {
       if (inMemoryAccessToken) {
         headers.set("Authorization", `Bearer ${inMemoryAccessToken}`);
       }
-      const res = await fetch(`${API_PREFIX}/complaints/export${qs ? `?${qs}` : ""}`, {
+      const res = await fetch(`${getApiPrefix()}/complaints/export${qs ? `?${qs}` : ""}`, {
         method: "GET",
         headers,
         credentials: "include",
@@ -412,7 +425,7 @@ export const complaintsApi = {
       if (inMemoryAccessToken) {
         headers.set("Authorization", `Bearer ${inMemoryAccessToken}`);
       }
-      const res = await fetch(`${API_PREFIX}/complaints/${encodeURIComponent(id)}/audio`, {
+      const res = await fetch(`${getApiPrefix()}/complaints/${encodeURIComponent(id)}/audio`, {
         method: "GET",
         headers,
         credentials: "include",
@@ -589,7 +602,7 @@ export const complaintsApi = {
         headers.set("Authorization", `Bearer ${inMemoryAccessToken}`);
       }
       const res = await fetch(
-        `${API_PREFIX}/complaints/${encodeURIComponent(id)}/export-transcript?${sp.toString()}`,
+        `${getApiPrefix()}/complaints/${encodeURIComponent(id)}/export-transcript?${sp.toString()}`,
         {
           method: "GET",
           headers,

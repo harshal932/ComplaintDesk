@@ -311,3 +311,104 @@ def test_platform_analytics_filters_sentiment_language_and_granularity(
     )
     assert filtered_list.status_code == 200
     assert filtered_list.json()["total"] == 1
+
+
+def test_smtp_protocols_and_vercel_origin_resolution(monkeypatch):
+    from app.services import email_service
+
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.local")
+    monkeypatch.setenv("SMTP_FROM_EMAIL", "support@example.local")
+    monkeypatch.setenv("SMTP_USERNAME", "mailer")
+    monkeypatch.setenv("SMTP_PASSWORD", "secret")
+
+    calls: list[tuple[str, str, int, bool]] = []
+
+    class FakeSmtpClient:
+        def __init__(self, kind: str, host: str, port: int, **kwargs):
+            self.kind = kind
+            self.host = host
+            self.port = port
+            self.tls_started = False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def ehlo(self):
+            return None
+
+        def starttls(self, context=None):
+            self.tls_started = True
+
+        def login(self, user, password):
+            return None
+
+        def send_message(self, msg):
+            calls.append((self.kind, self.host, self.port, self.tls_started))
+
+    monkeypatch.setattr(
+        email_service.smtplib,
+        "SMTP",
+        lambda host, port, timeout=15: FakeSmtpClient("smtp", host, port),
+    )
+    monkeypatch.setattr(
+        email_service.smtplib,
+        "SMTP_SSL",
+        lambda host, port, timeout=15, context=None: FakeSmtpClient("smtp_ssl", host, port),
+    )
+
+    # 1. STARTTLS protocol
+    monkeypatch.setenv("SMTP_PROTOCOL", "starttls")
+    monkeypatch.setenv("SMTP_PORT", "587")
+    get_settings.cache_clear()
+    ok, err = email_service.send_custom_email("user@example.com", "Test", "Body")
+    assert ok is True and err is None
+    assert calls[-1] == ("smtp", "smtp.example.local", 587, True)
+
+    # 2. SSL (SMTPS) protocol
+    monkeypatch.setenv("SMTP_PROTOCOL", "ssl")
+    monkeypatch.setenv("SMTP_PORT", "465")
+    get_settings.cache_clear()
+    ok, err = email_service.send_custom_email("user@example.com", "Test", "Body")
+    assert ok is True and err is None
+    assert calls[-1] == ("smtp_ssl", "smtp.example.local", 465, False)
+
+    # 3. Plain SMTP protocol
+    monkeypatch.setenv("SMTP_PROTOCOL", "plain")
+    monkeypatch.setenv("SMTP_PORT", "25")
+    get_settings.cache_clear()
+    ok, err = email_service.send_custom_email("user@example.com", "Test", "Body")
+    assert ok is True and err is None
+    assert calls[-1] == ("smtp", "smtp.example.local", 25, False)
+
+    # 4. Vercel origin and storage auto-resolution
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_PROJECT_PRODUCTION_URL", "shoption-app.vercel.app")
+    monkeypatch.setenv("FRONTEND_ORIGIN", "http://localhost:3000")
+    monkeypatch.setenv("LOCAL_AUDIO_STORAGE_DIR", "./storage/audio")
+    get_settings.cache_clear()
+    s = get_settings()
+    assert s.effective_frontend_origin == "https://shoption-app.vercel.app"
+    assert (
+        s.effective_google_oauth_redirect_uri
+        == "https://shoption-app.vercel.app/api/v1/auth/oauth/google/callback"
+    )
+    assert s.effective_local_audio_dir == "/tmp/storage/audio"
+    assert "https://shoption-app.vercel.app" in s.cors_origins_list
+
+    for key in (
+        "SMTP_HOST",
+        "SMTP_FROM_EMAIL",
+        "SMTP_USERNAME",
+        "SMTP_PASSWORD",
+        "SMTP_PROTOCOL",
+        "SMTP_PORT",
+        "VERCEL",
+        "VERCEL_PROJECT_PRODUCTION_URL",
+        "FRONTEND_ORIGIN",
+        "LOCAL_AUDIO_STORAGE_DIR",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    get_settings.cache_clear()
