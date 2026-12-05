@@ -412,3 +412,39 @@ def test_smtp_protocols_and_vercel_origin_resolution(monkeypatch):
     ):
         monkeypatch.delenv(key, raising=False)
     get_settings.cache_clear()
+
+
+def test_cors_allows_deployed_vercel_and_localhost_only(client: TestClient):
+    s = get_settings()
+    assert "https://complaint-desk-ata.vercel.app" in s.cors_origins_list
+    assert "http://localhost:3000" in s.cors_origins_list
+    assert "*" not in s.cors_origins_list
+
+    preflight = client.options(
+        "/api/v1/auth/login",
+        headers={
+            "Origin": "https://complaint-desk-ata.vercel.app",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "Authorization, Content-Type, X-CSRF-Token",
+        },
+    )
+    assert preflight.status_code == 200
+    assert (
+        preflight.headers.get("access-control-allow-origin")
+        == "https://complaint-desk-ata.vercel.app"
+    )
+    assert preflight.headers.get("access-control-allow-credentials") == "true"
+
+    local_res = client.get(
+        "/api/v1/health",
+        headers={"Origin": "http://localhost:3000"},
+    )
+    assert local_res.status_code == 200
+    assert local_res.headers.get("access-control-allow-origin") == "http://localhost:3000"
+    assert local_res.headers.get("access-control-allow-credentials") == "true"
+
+    blocked_res = client.get(
+        "/api/v1/health",
+        headers={"Origin": "https://untrusted.example.com"},
+    )
+    assert blocked_res.headers.get("access-control-allow-origin") is None

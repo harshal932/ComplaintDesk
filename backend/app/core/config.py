@@ -152,7 +152,10 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        combined = []
+        combined = [
+            "https://complaint-desk-ata.vercel.app",
+            "http://localhost:3000",
+        ]
         if self.effective_frontend_origin:
             combined.append(self.effective_frontend_origin)
         if self.FRONTEND_ORIGIN.strip():
@@ -172,7 +175,7 @@ class Settings(BaseSettings):
             if origin != "*" and origin not in seen:
                 seen.add(origin)
                 result.append(origin)
-        return result or ["http://localhost:3000"]
+        return result
 
     @property
     def categories_list(self) -> list[str]:
