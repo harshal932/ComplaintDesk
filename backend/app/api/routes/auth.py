@@ -202,9 +202,10 @@ def register_admin(
     settings = get_settings()
     configured_code = settings.ADMIN_REGISTRATION_CODE.strip()
     if not configured_code:
+        logger.warning("Rejected admin registration attempt because ADMIN_REGISTRATION_CODE is not configured")
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Admin registration is not configured on the backend.",
+            detail="Admin registration is not configured on the backend (missing ADMIN_REGISTRATION_CODE).",
         )
 
     submitted_code = payload.admin_code.strip()

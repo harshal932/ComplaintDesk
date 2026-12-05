@@ -323,6 +323,7 @@ def test_hr_admin_registration_code_validation_login_and_rbac_isolation(
         },
     )
     assert unconfigured.status_code == 503
+    assert "ADMIN_REGISTRATION_CODE" in unconfigured.json()["detail"]
 
     # 4. Configure server-side admin registration code and verify invalid code rejection
     monkeypatch.setenv("ADMIN_REGISTRATION_CODE", secret_admin_code)
@@ -338,6 +339,8 @@ def test_hr_admin_registration_code_validation_login_and_rbac_isolation(
         },
     )
     assert bad_code.status_code == 403
+    assert bad_code.json()["detail"] == "Invalid admin registration code."
+    assert secret_admin_code not in bad_code.text
     assert db_session.scalar(select(User).where(User.email == "hr.lead@example.com")) is None
 
     # 5. Valid admin code creates admin user WITHOUT issuing a logged-in session yet (redirects to Admin Login)

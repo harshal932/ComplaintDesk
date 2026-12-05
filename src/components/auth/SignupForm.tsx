@@ -106,7 +106,25 @@ function SignupFormContent() {
         router.replace("/dashboard");
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Registration failed.");
+      if (err instanceof ApiError) {
+        if (err.status === 503) {
+          setError(
+            "Admin registration is currently unavailable because ADMIN_REGISTRATION_CODE is not configured on the backend server.",
+          );
+        } else if (err.status === 403 && mode === "admin") {
+          setFieldErrors({
+            adminCode: "The entered code does not match the server's configured registration code.",
+          });
+          setError(err.message);
+        } else if (err.status === 409) {
+          setFieldErrors({ email: err.message });
+          setError(err.message);
+        } else {
+          setError(err.message);
+        }
+      } else {
+        setError("Registration failed.");
+      }
     } finally {
       setSubmitting(false);
     }

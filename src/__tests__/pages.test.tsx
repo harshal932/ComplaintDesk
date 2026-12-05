@@ -1000,6 +1000,41 @@ describe("End-to-end frontend page workflows", () => {
     });
   });
 
+  it("SignupPage distinguishes missing backend ADMIN_REGISTRATION_CODE (503) from invalid code (403)", async () => {
+    const { ApiError } = await import("@/lib/api-client");
+    mockAuthApi.registerAdmin.mockRejectedValueOnce(
+      new ApiError("Admin registration is not configured on the backend.", 503),
+    );
+
+    renderWithTheme(<SignupPage />);
+    fireEvent.click(screen.getByRole("tab", { name: /Admin Registration/i }));
+
+    fireEvent.change(screen.getByLabelText(/Full name/i), { target: { value: "HR Director" } });
+    fireEvent.change(screen.getByLabelText(/Email address/i), {
+      target: { value: "hr@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: "StrongHrPass123!" } });
+    fireEvent.change(screen.getByLabelText(/Confirm password/i), {
+      target: { value: "StrongHrPass123!" },
+    });
+    const codeInput = screen.getByLabelText(/Admin registration code/i);
+    fireEvent.change(codeInput, { target: { value: "ANY-CODE" } });
+    fireEvent.click(screen.getByRole("button", { name: /Create Admin Account/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /ADMIN_REGISTRATION_CODE is not configured on the backend server/i,
+    );
+    expect(codeInput).not.toHaveAttribute("aria-invalid", "true");
+
+    mockAuthApi.registerAdmin.mockRejectedValueOnce(
+      new ApiError("Invalid admin registration code.", 403),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Create Admin Account/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Invalid admin registration code\./i);
+    expect(codeInput).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("LoginPage switches to Admin Login and redirects HR admin to /admin", async () => {
     mockAuthState.login.mockResolvedValueOnce({ ...ADMIN_USER, email: "hr@example.com" });
 
